@@ -66,23 +66,23 @@ async function show(){var v=$('view');v.innerHTML='<p class="mu">Loading…</p>'
 
 async function vOver(v){
   var u=await list('users'),o=await list('offers'),n=await list('notices'),c=(await list('config')).find(function(x){return x.id==='main'}),cf=c?c.data:{};
-  var blocked=u.filter(function(x){return x.data.blocked}).length;
-  v.innerHTML='<div class="g">'+[['Users',u.length],['Blocked',blocked],['Partner links',o.length],['Notices',n.length]].map(function(p){return '<div class="card"><div class="mu">'+p[0]+'</div><div class="big">'+p[1]+'</div></div>'}).join('')+'</div>'+
+  var blocked=u.filter(function(x){return x.data.blocked}).length,gc=await sb.from('app_docs').select('id',{count:'exact',head:true}).eq('coll','groups');
+  v.innerHTML='<div class="g">'+[['Users',u.length],['Groups',gc.count||0],['Blocked',blocked],['Partner links',o.length],['Notices',n.length]].map(function(p){return '<div class="card"><div class="mu">'+p[0]+'</div><div class="big">'+p[1]+'</div></div>'}).join('')+'</div>'+
   '<div class="card"><b>Site status</b><p>'+(cf.live===false?'🔴 Offline (maintenance)':'🟢 Live')+'</p><a href="'+esc(SITE_URL)+'" target="_blank" rel="noopener">Open site</a></div>'
 }
 
 async function vOff(v){
   var o=(await list('offers')).sort(function(a,b){return(b.data.ts||0)-(a.data.ts||0)});
   v.innerHTML='<div class="card"><b>Add / edit partner link</b><input id="ot" placeholder="Title"><input id="ox" placeholder="Short text"><input id="ou" placeholder="https://… affiliate link">'+
-  '<select id="og"><option value="all">All sections</option><option value="trip">Trips</option><option value="s">Split</option><option value="c">Committees</option><option value="k">Kitty</option><option value="f">Flat</option></select><input id="oi" type="hidden">'+
+  '<select id="og"><option value="all">All sections</option><option value="trip">Trips</option><option value="s">Split</option><option value="c">Committees</option><option value="k">Kitty</option><option value="f">Flat</option></select><select id="oc"><option value="other">Category: other</option><option value="hotel">Hotels</option><option value="flight">Flights</option><option value="bus">Buses</option><option value="taxi">Taxis</option><option value="food">Restaurants</option></select><input id="ob" maxlength="24" placeholder="Button text (default: View offer)"><input id="oi" type="hidden">'+
   '<button class="p" id="os">Save link</button></div><div class="card" id="ol"></div>';
   $('ol').innerHTML=o.length?o.map(function(r){var d=r.data;return '<div class="row"><div><b>'+esc(d.title)+'</b> <span class="mu">['+esc(d.tab)+']'+(d.on===false?' · hidden':'')+'</span><div class="mu">'+esc(d.url)+'</div></div><div>'+
     '<button data-e="'+esc(r.id)+'">Edit</button> <button data-t="'+esc(r.id)+'">'+(d.on===false?'Show':'Hide')+'</button> <button class="d" data-x="'+esc(r.id)+'">Delete</button></div></div>'}).join(''):'<p class="mu">No links yet.</p>';
   $('os').onclick=async function(){var u=$('ou').value.trim();if(u.indexOf('https://')!==0)return toast('Link must start with https://');
     var id=$('oi').value||'o'+Date.now().toString(36),old=(o.find(function(x){return x.id===id})||{data:{}}).data;
-    if(await put('offers',id,{id:id,title:$('ot').value.trim(),text:$('ox').value.trim(),url:u,tab:$('og').value,on:old.on!==false,ts:old.ts||Date.now()}))vOff(v)};
+    if(await put('offers',id,{id:id,title:$('ot').value.trim(),text:$('ox').value.trim(),url:u,tab:$('og').value,cat:$('oc').value,btn:$('ob').value.trim(),on:old.on!==false,ts:old.ts||Date.now()}))vOff(v)};
   $('ol').onclick=async function(e){var t=e.target,r;
-    if(t.dataset.e){r=o.find(function(x){return x.id===t.dataset.e}).data;$('ot').value=r.title||'';$('ox').value=r.text||'';$('ou').value=r.url||'';$('og').value=r.tab||'all';$('oi').value=r.id;window.scrollTo(0,0)}
+    if(t.dataset.e){r=o.find(function(x){return x.id===t.dataset.e}).data;$('ot').value=r.title||'';$('ox').value=r.text||'';$('ou').value=r.url||'';$('og').value=r.tab||'all';$('oc').value=r.cat||'other';$('ob').value=r.btn||'';$('oi').value=r.id;window.scrollTo(0,0)}
     if(t.dataset.t){r=o.find(function(x){return x.id===t.dataset.t}).data;r.on=r.on===false;if(await put('offers',r.id,r))vOff(v)}
     if(t.dataset.x&&confirm('Delete this link?')){await del('offers',t.dataset.x);vOff(v)}}
 }
@@ -97,11 +97,11 @@ async function vNot(v){
 
 async function vSw(v){
   var c=(await list('config')).find(function(x){return x.id==='main'}),cf=c?c.data:{id:'main'};cf.id='main';cf.site=cf.site||{};
-  var SW=[['live','Site live (off = maintenance)'],['offers','Partner cards'],['chat','Group chat'],['create','New groups'],['msg','Messages'],['support','Support / tip'],['sec_s','Split section'],['sec_c','Committee section'],['sec_k','Kitty section'],['sec_f','Flat section']];
+  var SW=[['live','Site live (off = maintenance)'],['offers','Partner cards'],['chat','Group chat'],['create','New groups'],['sec_s','Split section'],['sec_c','Committee section'],['sec_k','Kitty section'],['sec_f','Flat section']];
   v.innerHTML='<div class="card"><b>Switches</b>'+SW.map(function(s){return '<label class="row"><span>'+s[1]+'</span><input type="checkbox" style="width:auto" data-k="'+s[0]+'" '+(cf[s[0]]!==false?'checked':'')+'></label>'}).join('')+'</div>'+
-  '<div class="card"><b>Site identity</b><input id="sn" placeholder="Site name" value="'+esc(cf.site.name||'')+'"><input id="se" placeholder="Support email" value="'+esc(cf.site.email||'')+'"><button class="p" id="sv">Save</button></div>';
+  '<div class="card"><b>Site identity and contact</b><input id="sn" maxlength="30" placeholder="Site name" value="'+esc(cf.site.name||'')+'"><input id="se" placeholder="Support email" value="'+esc(cf.site.email||'')+'"><input id="su" placeholder="Tip (Buy me a chai) UPI ID" value="'+esc(cf.site.upi||'')+'"><input id="sw" inputmode="numeric" placeholder="Support WhatsApp, digits with country code" value="'+esc(typeof cf.support==='string'?cf.support:'')+'"><input id="sa" maxlength="7" placeholder="Accent colour, e.g. #b8975a" value="'+esc(cf.site.accent||'')+'"><input id="sf" maxlength="160" placeholder="Footer note" value="'+esc(cf.site.footer||'')+'"><textarea id="sm" rows="2" placeholder="Maintenance message shown when the site is off">'+esc(typeof cf.msg==='string'?cf.msg:'')+'</textarea><button class="p" id="sv">Save</button></div>';
   v.onchange=async function(e){var k=e.target.dataset.k;if(!k)return;cf[k]=e.target.checked;await put('config','main',cf)};
-  $('sv').onclick=async function(){cf.site={name:$('sn').value.trim(),email:$('se').value.trim()};await put('config','main',cf)}
+  $('sv').onclick=async function(){var ac=$('sa').value.trim();if(ac&&!/^#[0-9a-fA-F]{6}$/.test(ac))return toast('Accent must look like #b8975a');cf.site=Object.assign(cf.site||{},{name:$('sn').value.trim(),email:$('se').value.trim(),upi:$('su').value.trim(),accent:ac,footer:$('sf').value.trim()});cf.support=$('sw').value.replace(/\D/g,'');cf.msg=$('sm').value.trim();await put('config','main',cf)}
 }
 
 async function vUsers(v){
