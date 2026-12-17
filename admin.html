@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Fairlyx Founder Console</title>
+<style>
+:root{--bg:#f5f7f6;--card:#fff;--tx:#14211c;--mu:#62736b;--ln:#dfe6e2;--ac:#0f8a5f;--ac2:#fff;--rd:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1915;--card:#14251f;--tx:#e8f1ed;--mu:#8fa69b;--ln:#24382f;--ac:#2fd08e;--ac2:#06231a;--rd:#ff7a6b}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--ln);background:var(--card);position:sticky;top:0}
+main{max-width:860px;margin:0 auto;padding:16px}.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}nav button{white-space:nowrap}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--bg);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.p,nav button.on{background:var(--ac);color:var(--ac2);border-color:var(--ac)}button.d{color:var(--rd)}
+input,select,textarea{width:100%;margin:4px 0}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--ln);padding:10px 0}
+.row:first-child{border-top:0}.mu{color:var(--mu);font-size:13px;word-break:break-all}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.big{font-size:28px;font-weight:700}a{color:var(--ac)}.hide{display:none}#msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:20px}
+</style>
+</head>
+<body>
+<header><b>Fairlyx Founder Console</b><span><span id="who" class="mu"></span> <button id="out" class="hide">Sign out</button></span></header>
+<main>
+<div id="login" class="card hide"><b>Founder login</b>
+<input id="em" type="email" placeholder="Email" autocomplete="username">
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+<button class="p" id="go">Sign in</button><p class="mu" id="lerr"></p></div>
+<div id="app" class="hide">
+<nav id="nav"></nav><div id="view"></div></div>
+</main>
+<div id="msg" class="hide"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Paste the SAME values you use in index.html (anon key only, never the service_role key).
+var SUPABASE_URL='https://ahqgyyftqzilknynrqfy.supabase.co', SUPABASE_ANON_KEY='sb_publishable_AORNx3X-CdbMuyQvksRU8g_WHylm9u_';
+var SITE_URL='https://fairlyx.netlify.app';
+var $=function(i){return document.getElementById(i)};
+var sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+var TABS=['Overview','Partner links','Notices','Switches','Users','Tools'],cur='Overview';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(t){var m=$('msg');m.textContent=t;m.classList.remove('hide');setTimeout(function(){m.classList.add('hide')},2200)}
+async function list(coll){var r=await sb.from('app_docs').select('id,data,updated_at').eq('coll',coll);if(r.error){toast(r.error.message);return[]}return r.data}
+async function put(coll,id,data){var r=await sb.from('app_docs').upsert({coll:coll,id:id,data:data},{onConflict:'coll,id'});if(r.error){toast(r.error.message);return false}toast('Saved');return true}
+async function del(coll,id){var r=await sb.from('app_docs').delete().eq('coll',coll).eq('id',id);if(r.error)toast(r.error.message);else toast('Deleted')}
+
+async function boot(){
+  if(!SUPABASE_URL||!SUPABASE_ANON_KEY){$('login').classList.remove('hide');$('lerr').textContent='Set SUPABASE_URL and SUPABASE_ANON_KEY at the top of admin.html.';return}
+  var s=await sb.auth.getSession();
+  if(!s.data.session)return showLogin();
+  var a=await sb.rpc('is_admin');
+  if(a.error||a.data!==true){await sb.auth.signOut();showLogin('This account is not the founder.');return}
+  $('login').classList.add('hide');$('app').classList.remove('hide');$('out').classList.remove('hide');
+  $('who').textContent=s.data.session.user.email;buildNav();show()
+}
+function showLogin(m){$('app').classList.add('hide');$('out').classList.add('hide');$('login').classList.remove('hide');$('lerr').textContent=m||''}
+$('go').onclick=async function(){
+  var r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+  if(r.error){$('lerr').textContent=r.error.message;return}boot()
+};
+$('out').onclick=async function(){await sb.auth.signOut();location.reload()};
+function buildNav(){$('nav').innerHTML=TABS.map(function(t){return '<button class="'+(t===cur?'on':'')+'" data-t="'+t+'">'+t+'</button>'}).join('');
+  $('nav').onclick=function(e){if(e.target.dataset.t){cur=e.target.dataset.t;buildNav();show()}}}
+async function show(){var v=$('view');v.innerHTML='<p class="mu">Loading…</p>';
+  ({'Overview':vOver,'Partner links':vOff,'Notices':vNot,'Switches':vSw,'Users':vUsers,'Tools':vTools})[cur](v)}
+
+async function vOver(v){
+  var u=await list('users'),o=await list('offers'),n=await list('notices'),c=(await list('config')).find(function(x){return x.id==='main'}),cf=c?c.data:{};
+  var blocked=u.filter(function(x){return x.data.blocked}).length,gc=await sb.from('app_docs').select('id',{count:'exact',head:true}).eq('coll','groups');
+  v.innerHTML='<div class="g">'+[['Users',u.length],['Groups',gc.count||0],['Blocked',blocked],['Partner links',o.length],['Notices',n.length]].map(function(p){return '<div class="card"><div class="mu">'+p[0]+'</div><div class="big">'+p[1]+'</div></div>'}).join('')+'</div>'+
+  '<div class="card"><b>Site status</b><p>'+(cf.live===false?'🔴 Offline (maintenance)':'🟢 Live')+'</p><a href="'+esc(SITE_URL)+'" target="_blank" rel="noopener">Open site</a></div>'
+}
+
+async function vOff(v){
+  var o=(await list('offers')).sort(function(a,b){return(b.data.ts||0)-(a.data.ts||0)});
+  v.innerHTML='<div class="card"><b>Add / edit partner link</b><input id="ot" placeholder="Title"><input id="ox" placeholder="Short text"><input id="ou" placeholder="https://… affiliate link">'+
+  '<select id="og"><option value="all">All sections</option><option value="trip">Trips</option><option value="s">Split</option><option value="c">Committees</option><option value="k">Kitty</option><option value="f">Flat</option></select><select id="oc"><option value="other">Category: other</option><option value="hotel">Hotels</option><option value="flight">Flights</option><option value="bus">Buses</option><option value="taxi">Taxis</option><option value="food">Restaurants</option></select><input id="ob" maxlength="24" placeholder="Button text (default: View offer)"><input id="oi" type="hidden">'+
+  '<button class="p" id="os">Save link</button></div><div class="card" id="ol"></div>';
+  $('ol').innerHTML=o.length?o.map(function(r){var d=r.data;return '<div class="row"><div><b>'+esc(d.title)+'</b> <span class="mu">['+esc(d.tab)+']'+(d.on===false?' · hidden':'')+'</span><div class="mu">'+esc(d.url)+'</div></div><div>'+
+    '<button data-e="'+esc(r.id)+'">Edit</button> <button data-t="'+esc(r.id)+'">'+(d.on===false?'Show':'Hide')+'</button> <button class="d" data-x="'+esc(r.id)+'">Delete</button></div></div>'}).join(''):'<p class="mu">No links yet.</p>';
+  $('os').onclick=async function(){var u=$('ou').value.trim();if(u.indexOf('https://')!==0)return toast('Link must start with https://');
+    var id=$('oi').value||'o'+Date.now().toString(36),old=(o.find(function(x){return x.id===id})||{data:{}}).data;
+    if(await put('offers',id,{id:id,title:$('ot').value.trim(),text:$('ox').value.trim(),url:u,tab:$('og').value,cat:$('oc').value,btn:$('ob').value.trim(),on:old.on!==false,ts:old.ts||Date.now()}))vOff(v)};
+  $('ol').onclick=async function(e){var t=e.target,r;
+    if(t.dataset.e){r=o.find(function(x){return x.id===t.dataset.e}).data;$('ot').value=r.title||'';$('ox').value=r.text||'';$('ou').value=r.url||'';$('og').value=r.tab||'all';$('oc').value=r.cat||'other';$('ob').value=r.btn||'';$('oi').value=r.id;window.scrollTo(0,0)}
+    if(t.dataset.t){r=o.find(function(x){return x.id===t.dataset.t}).data;r.on=r.on===false;if(await put('offers',r.id,r))vOff(v)}
+    if(t.dataset.x&&confirm('Delete this link?')){await del('offers',t.dataset.x);vOff(v)}}
+}
+
+async function vNot(v){
+  var n=(await list('notices')).sort(function(a,b){return(b.data.ts||0)-(a.data.ts||0)});
+  v.innerHTML='<div class="card"><b>Post a notice</b><textarea id="nt" rows="3" maxlength="300" placeholder="Shown to all users"></textarea><button class="p" id="ns">Post</button></div><div class="card" id="nl"></div>';
+  $('nl').innerHTML=n.length?n.map(function(r){return '<div class="row"><div>'+esc(r.data.text)+'<div class="mu">'+new Date(r.data.ts||0).toLocaleString()+'</div></div><button class="d" data-x="'+esc(r.id)+'">Remove</button></div>'}).join(''):'<p class="mu">No notices.</p>';
+  $('ns').onclick=async function(){var t=$('nt').value.trim();if(!t)return;var id='n'+Date.now().toString(36);if(await put('notices',id,{id:id,text:t.slice(0,300),ts:Date.now()}))vNot(v)};
+  $('nl').onclick=async function(e){if(e.target.dataset.x){await del('notices',e.target.dataset.x);vNot(v)}}
+}
+
+async function vSw(v){
+  var c=(await list('config')).find(function(x){return x.id==='main'}),cf=c?c.data:{id:'main'};cf.id='main';cf.site=cf.site||{};
+  var SW=[['live','Site live (off = maintenance)'],['offers','Partner cards'],['chat','Group chat'],['create','New groups'],['sec_s','Split section'],['sec_c','Committee section'],['sec_k','Kitty section'],['sec_f','Flat section']];
+  v.innerHTML='<div class="card"><b>Switches</b>'+SW.map(function(s){return '<label class="row"><span>'+s[1]+'</span><input type="checkbox" style="width:auto" data-k="'+s[0]+'" '+(cf[s[0]]!==false?'checked':'')+'></label>'}).join('')+'</div>'+
+  '<div class="card"><b>Site identity and contact</b><input id="sn" maxlength="30" placeholder="Site name" value="'+esc(cf.site.name||'')+'"><input id="se" placeholder="Support email" value="'+esc(cf.site.email||'')+'"><input id="su" placeholder="Tip (Buy me a chai) UPI ID" value="'+esc(cf.site.upi||'')+'"><input id="sw" inputmode="numeric" placeholder="Support WhatsApp, digits with country code" value="'+esc(typeof cf.support==='string'?cf.support:'')+'"><input id="sa" maxlength="7" placeholder="Accent colour, e.g. #b8975a" value="'+esc(cf.site.accent||'')+'"><input id="sf" maxlength="160" placeholder="Footer note" value="'+esc(cf.site.footer||'')+'"><textarea id="sm" rows="2" placeholder="Maintenance message shown when the site is off">'+esc(typeof cf.msg==='string'?cf.msg:'')+'</textarea><button class="p" id="sv">Save</button></div>';
+  v.onchange=async function(e){var k=e.target.dataset.k;if(!k)return;cf[k]=e.target.checked;await put('config','main',cf)};
+  $('sv').onclick=async function(){var ac=$('sa').value.trim();if(ac&&!/^#[0-9a-fA-F]{6}$/.test(ac))return toast('Accent must look like #b8975a');cf.site=Object.assign(cf.site||{},{name:$('sn').value.trim(),email:$('se').value.trim(),upi:$('su').value.trim(),accent:ac,footer:$('sf').value.trim()});cf.support=$('sw').value.replace(/\D/g,'');cf.msg=$('sm').value.trim();await put('config','main',cf)}
+}
+
+async function vUsers(v){
+  var u=await list('users');
+  v.innerHTML='<div class="card"><input id="uq" placeholder="Search name or email"><div id="ul"></div></div>';
+  function draw(){var q=$('uq').value.toLowerCase();$('ul').innerHTML=u.filter(function(r){return JSON.stringify(r.data).toLowerCase().indexOf(q)>-1}).map(function(r){var d=r.data;
+    return '<div class="row"><div><b>'+esc(d.name||d.email||r.id)+'</b><div class="mu">'+esc(d.email||'')+' '+esc(r.id)+'</div></div><button class="'+(d.blocked?'':'d')+'" data-b="'+esc(r.id)+'">'+(d.blocked?'Unblock':'Block')+'</button></div>'}).join('')||'<p class="mu">No users.</p>'}
+  draw();$('uq').oninput=draw;
+  $('ul').onclick=async function(e){var id=e.target.dataset.b;if(!id)return;var r=u.find(function(x){return x.id===id});r.data.blocked=!r.data.blocked;
+    var x=await sb.from('app_docs').update({data:r.data}).eq('coll','users').eq('id',id);if(x.error){toast(x.error.message);r.data.blocked=!r.data.blocked}else toast(r.data.blocked?'Blocked':'Unblocked');draw()}
+}
+
+function vTools(v){
+  var L=[['Supabase dashboard','https://supabase.com/dashboard','Tables, SQL editor, auth users, logs, backups'],['Search Console','https://search.google.com/search-console','Search visibility and indexing'],['GitHub','https://github.com','Site code and version history'],['Cloudflare / Netlify / Vercel','https://dash.cloudflare.com','Hosting, domain and deploys']];
+  v.innerHTML='<div class="card"><b>Quick links</b><p class="mu">SQL editing, auth user deletion and code editing stay in these tools. They need powerful keys that must never sit in a web page.</p>'+L.map(function(l){return '<div class="row"><div><a href="'+l[1]+'" target="_blank" rel="noopener">'+l[0]+'</a><div class="mu">'+l[2]+'</div></div></div>'}).join('')+'</div>'
+}
+boot();
+</script>
+</body>
+</html>
