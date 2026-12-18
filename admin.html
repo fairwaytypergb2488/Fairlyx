@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Fairlyx Founder Console</title>
+<style>
+:root{--bg:#f5f7f6;--card:#fff;--tx:#14211c;--mu:#62736b;--ln:#dfe6e2;--ac:#0f8a5f;--ac2:#fff;--rd:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1915;--card:#14251f;--tx:#e8f1ed;--mu:#8fa69b;--ln:#24382f;--ac:#2fd08e;--ac2:#06231a;--rd:#ff7a6b}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx);-webkit-text-size-adjust:100%}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--ln);background:var(--card);position:sticky;top:0;z-index:10}
+main{max-width:860px;margin:0 auto;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin-bottom:12px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:4px;-webkit-overflow-scrolling:touch}nav button{white-space:nowrap}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--bg);border-radius:8px;padding:8px 10px}
+input,select,textarea{font-size:16px}
+button{cursor:pointer;min-height:44px;padding:8px 14px;touch-action:manipulation}
+button.p,nav button.on,button.chip.on{background:var(--ac);color:var(--ac2);border-color:var(--ac)}button.d{color:var(--rd)}
+button.full{width:100%}
+input,select,textarea{width:100%;margin:4px 0;min-height:44px}
+input[type=checkbox]{width:26px;height:26px;min-height:0;margin:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--ln);padding:12px 0}
+.row:first-child{border-top:0}.grow{flex:1 1 200px;min-width:0}.acts{display:flex;gap:6px;flex-wrap:wrap}
+.mu{color:var(--mu);font-size:13px;word-break:break-word}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.g .card{margin:0}.big{font-size:28px;font-weight:700}.sub{font-size:13px;color:var(--mu)}
+a{color:var(--ac)}.hide{display:none!important}
+#msg{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:20px;z-index:30;max-width:92vw;text-align:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}button.chip{min-height:40px;border-radius:999px;padding:6px 14px}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--ln);color:var(--mu);vertical-align:middle}
+.pill.bad{color:var(--rd);border-color:var(--rd)}.pill.ok{color:var(--ac);border-color:var(--ac)}
+.det{margin-top:8px;padding:10px;border:1px dashed var(--ln);border-radius:8px;font-size:13px;width:100%}
+.mono{font-family:ui-monospace,Menlo,monospace}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.prev{border-radius:10px;padding:12px 14px;margin-top:8px;font-weight:600;text-align:center}
+.top2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><b>Fairlyx Founder Console</b><span><span id="who" class="mu"></span> <button id="out" class="hide">Sign out</button></span></header>
+<main>
+<div id="login" class="card hide"><b>Founder login</b>
+<input id="em" type="email" placeholder="Email" autocomplete="username">
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+<button class="p full" id="go">Sign in</button><p class="mu" id="lerr"></p></div>
+<div id="app" class="hide">
+<nav id="nav"></nav><div id="view"></div></div>
+</main>
+<div id="msg" class="hide"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Paste the SAME values you use in index.html (anon key only, never the service_role key).
+var SUPABASE_URL='https://ahqgyyftqzilknynrqfy.supabase.co', SUPABASE_ANON_KEY='sb_publishable_AORNx3X-CdbMuyQvksRU8g_WHylm9u_';
+var SITE_URL='https://fairwaytypergb2488.github.io/Fairlyx/';
+var $=function(i){return document.getElementById(i)};
+var sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+var TABS=['Overview','Stats','Groups','Users','Reports','Chat','Banner','Partner links','Notices','Switches','Tools'],cur='Overview',timer=null;
+var KINDS={s:'Splits',c:'Committees',k:'Kitty',f:'Flat'},ACTIVE_DAYS=30;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(t){var m=$('msg');m.textContent=t;m.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(function(){m.classList.add('hide')},2600)}
+function ago(t){var ms=typeof t==='number'?t:Date.parse(t);if(!ms)return '—';var s=Math.max(0,(Date.now()-ms)/1000);if(s<90)return 'just now';var m=s/60;if(m<60)return Math.round(m)+' min ago';var h=m/60;if(h<48)return Math.round(h)+' h ago';var d=h/24;if(d<60)return Math.round(d)+' days ago';return Math.round(d/30)+' months ago'}
+function dt(t){var ms=Number(t);return ms?new Date(ms).toLocaleDateString():'—'}
+function cutoff(){return new Date(Date.now()-ACTIVE_DAYS*864e5).toISOString()}
+async function list(coll){var r=await sb.from('app_docs').select('id,data,updated_at').eq('coll',coll);if(r.error){toast(r.error.message);return[]}return r.data}
+async function put(coll,id,data){var r=await sb.from('app_docs').upsert({coll:coll,id:id,data:data},{onConflict:'coll,id'}).select('id');if(r.error||!r.data||!r.data.length){toast(r.error?r.error.message:'Not saved. Run the SQL script for admin access.');return false}toast('Saved');return true}
+async function del(coll,id){var r=await sb.from('app_docs').delete().eq('coll',coll).eq('id',id).select('id');if(r.error||!r.data||!r.data.length){toast(r.error?r.error.message:'Not deleted. Run the SQL script for admin access.');return false}toast('Deleted');return true}
+async function getCfg(){var r=await sb.from('app_docs').select('data').eq('coll','config').eq('id','main').maybeSingle();var d=(r.data&&r.data.data)||{};d.id='main';return d}
+async function cnt(q){var r=await q;return r.error?0:(r.count||0)}
+function head(coll){return sb.from('app_docs').select('id',{count:'exact',head:true}).eq('coll',coll)}
+
+async function boot(){
+  if(!SUPABASE_URL||!SUPABASE_ANON_KEY){$('login').classList.remove('hide');$('lerr').textContent='Set SUPABASE_URL and SUPABASE_ANON_KEY at the top of admin.html.';return}
+  var s=await sb.auth.getSession();
+  if(!s.data.session)return showLogin();
+  var a=await sb.rpc('is_admin');
+  if(a.error||a.data!==true){await sb.auth.signOut();showLogin('This account is not the founder.');return}
+  $('login').classList.add('hide');$('app').classList.remove('hide');$('out').classList.remove('hide');
+  $('who').textContent=s.data.session.user.email;buildNav();show()
+}
+function showLogin(m){$('app').classList.add('hide');$('out').classList.add('hide');$('login').classList.remove('hide');$('lerr').textContent=m||''}
+$('go').onclick=async function(){
+  var r=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+  if(r.error){$('lerr').textContent=r.error.message;return}boot()
+};
+$('out').onclick=async function(){await sb.auth.signOut();location.reload()};
+function buildNav(){$('nav').innerHTML=TABS.map(function(t){return '<button class="'+(t===cur?'on':'')+'" data-t="'+t+'">'+t+'</button>'}).join('');
+  $('nav').onclick=function(e){if(e.target.dataset.t){cur=e.target.dataset.t;buildNav();show()}}}
+async function show(){clearInterval(timer);var v=$('view');v.onclick=null;v.onchange=null;v.oninput=null;v.innerHTML='<p class="mu">Loading…</p>';
+  ({'Overview':vOver,'Stats':vStats,'Groups':vGroups,'Users':vUsers,'Reports':vReports,'Chat':vChat,'Banner':vBanner,'Partner links':vOff,'Notices':vNot,'Switches':vSw,'Tools':vTools})[cur](v)}
+
+/* ===== 1. Dashboard overview (auto-refreshes every 60 seconds) ===== */
+async function vOver(v){
+  async function paint(){
+    var co=cutoff(),ks=Object.keys(KINDS);
+    var jobs=[cnt(head('groups')),cnt(head('groups').gte('updated_at',co)),cnt(head('users')),cnt(head('users').eq('data->>blocked','true')),cnt(head('offers')),cnt(head('notices'))];
+    ks.forEach(function(k){jobs.push(cnt(head('groups').eq('data->>kind',k)));jobs.push(cnt(head('groups').eq('data->>kind',k).gte('updated_at',co)))});
+    var n=await Promise.all(jobs),cf=await getCfg(),b=cf.banner||{};
+    if(cur!=='Overview')return;
+    v.innerHTML='<div class="top2"><span class="sub">Live counts · updated '+new Date().toLocaleTimeString()+' · refreshes every minute</span><button id="rf">Refresh</button></div>'+
+    '<div class="g">'+[['Total groups',n[0]],['Active groups ('+ACTIVE_DAYS+'d)',n[1]],['Users',n[2]],['Blocked users',n[3]]].map(function(p){return '<div class="card"><div class="mu">'+p[0]+'</div><div class="big">'+p[1]+'</div></div>'}).join('')+'</div>'+
+    '<h3 style="margin:16px 0 8px">Groups by category</h3><div class="g">'+ks.map(function(k,i){return '<div class="card"><div class="mu">'+KINDS[k]+'</div><div class="big">'+n[6+i*2]+'</div><div class="mu">'+n[7+i*2]+' active in '+ACTIVE_DAYS+' days</div></div>'}).join('')+'</div>'+
+    '<div class="card" style="margin-top:12px"><b>Site status</b><p>'+(cf.live===false?'🔴 Offline (maintenance)':'🟢 Live')+'<br>'+(b.on&&b.text?'📢 Banner is ON':'Banner is off')+'<br><span class="mu">Partner links: '+n[4]+' · Notices: '+n[5]+'</span></p><a href="'+esc(SITE_URL)+'" target="_blank" rel="noopener">Open site</a></div>';
+    $('rf').onclick=paint
+  }
+  await paint();timer=setInterval(function(){if(cur==='Overview')paint()},60000)
+}
+
+/* ===== 2. Group management ===== */
+var GS={q:'',kind:'',old:false,rows:[],total:0,req:0,det:{}},PAGE=40;
+async function vGroups(v){
+  v.innerHTML='<div class="card"><input id="gq" type="search" placeholder="Search group name or ID" value="'+esc(GS.q)+'"><div class="chips" id="gc"></div><div class="mu" id="gn"></div></div><div class="card" id="gl"></div><button id="gm" class="full hide">Load more</button>';
+  function chips(){$('gc').innerHTML=[['','All'],['s','Splits'],['c','Committees'],['k','Kitty'],['f','Flat']].map(function(c){return '<button class="chip '+(GS.kind===c[0]?'on':'')+'" data-k="'+c[0]+'">'+c[1]+'</button>'}).join('')+'<button class="chip '+(GS.old?'on':'')+'" data-o="1">Inactive '+ACTIVE_DAYS+'d+</button>'}
+  function rows(){$('gl').innerHTML=GS.rows.length?GS.rows.map(function(r){var id=esc(r.id);
+    return '<div class="row"><div class="grow"><b>'+esc(r.name||'(unnamed)')+'</b> <span class="pill">'+esc(KINDS[r.kind]||r.kind||'Group')+'</span><div class="mu">Created '+dt(r.ts)+' · Active '+ago(r.updated_at)+'</div><div class="det hide" id="d_'+id+'"></div></div><div class="acts"><button data-v="'+id+'">Details</button><button class="d" data-x="'+id+'">Delete</button></div></div>'}).join(''):'<p class="mu">No groups found.</p>';
+    $('gn').textContent=GS.total+' group'+(GS.total===1?'':'s')+' match';$('gm').classList.toggle('hide',GS.rows.length>=GS.total)}
+  async function load(reset){
+    if(reset){GS.rows=[]}var my=++GS.req,from=GS.rows.length;
+    var q=sb.from('app_docs').select('id,updated_at,name:data->>name,kind:data->>kind,ts:data->>ts',{count:'exact'}).eq('coll','groups');
+    var t=GS.q.replace(/[,()*%\\]/g,' ').trim();
+    if(GS.kind)q=q.eq('data->>kind',GS.kind);
+    if(t)q=q.or('data->>name.ilike.*'+t+'*,id.ilike.*'+t+'*');
+    if(GS.old)q=q.lt('updated_at',cutoff());
+    var r=await q.order('updated_at',{ascending:GS.old}).range(from,from+PAGE-1);
+    if(my!==GS.req)return;
+    if(r.error){toast(r.error.message);return}
+    GS.rows=GS.rows.concat(r.data);GS.total=r.count||GS.rows.length;rows()
+  }
+  chips();await load(true);
+  var tm;$('gq').oninput=function(){GS.q=$('gq').value;clearTimeout(tm);tm=setTimeout(function(){load(true)},350)};
+  $('gc').onclick=function(e){var t=e.target;if(t.dataset.k!==undefined){GS.kind=t.dataset.k}else if(t.dataset.o){GS.old=!GS.old}else return;chips();load(true)};
+  $('gm').onclick=function(){load(false)};
+  $('gl').onclick=async function(e){var t=e.target,id;
+    if(t.dataset.v){id=t.dataset.v;var box=$('d_'+id);if(!box.classList.contains('hide')){box.classList.add('hide');return}
+      box.textContent='Loading…';box.classList.remove('hide');
+      var r=await sb.from('app_docs').select('data').eq('coll','groups').eq('id',id).maybeSingle();
+      if(r.error||!r.data){box.textContent=r.error?r.error.message:'Group not found.';return}
+      var d=r.data.data||{},m=d.members||[];
+      box.innerHTML='<div><b>ID:</b> <span class="mono">'+esc(id)+'</span></div><div><b>Type:</b> '+esc(KINDS[d.kind]||d.kind||'?')+'</div><div><b>Members ('+m.length+'):</b> '+esc(m.slice(0,15).join(', '))+(m.length>15?' …':'')+'</div><div><b>Expenses:</b> '+(d.exp?d.exp.length:0)+' · <b>Payments:</b> '+(d.st?d.st.length:0)+(d.amt?' · <b>Amount:</b> ₹'+esc(d.amt):'')+'</div><div><b>Created by device:</b> <span class="mono">'+esc(d.org||'unknown')+'</span></div>';
+      return}
+    if(t.dataset.x){id=t.dataset.x;var g=GS.rows.find(function(x){return x.id===id})||{};
+      if(!confirm('Delete "'+(g.name||id)+'"?\nThis also removes its chat and cannot be undone.'))return;
+      var c=await sb.from('app_docs').delete().eq('coll','chat').eq('data->>gid',id);
+      if(c.error){toast(c.error.message);return}
+      if(await del('groups',id)){GS.rows=GS.rows.filter(function(x){return x.id!==id});GS.total=Math.max(0,GS.total-1);rows()}}
+  }
+}
+
+/* ===== 3. User moderation (phones pick up a block within about 1 minute) ===== */
+var US={q:'',blocked:false,n:60};
+async function vUsers(v){
+  var u=await list('users');
+  v.innerHTML='<div class="card"><b>Block by user ID</b><input id="bi" placeholder="Paste a user ID" autocapitalize="off" autocomplete="off"><button class="d full" id="bb">Block this ID</button><p class="mu">A block reaches the phone within about 1 minute.</p></div><div class="card"><div class="mu" id="uc"></div><input id="uq" type="search" placeholder="Search name or ID" value="'+esc(US.q)+'"><div class="chips"><button class="chip" id="uf"></button></div><div id="ul"></div><button class="full hide" id="um">Show more</button></div>';
+  function draw(){var q=US.q.toLowerCase(),bl=u.filter(function(r){return r.data.blocked}).length;
+    var L=u.filter(function(r){return(!US.blocked||r.data.blocked)&&JSON.stringify(r.data).toLowerCase().indexOf(q)>-1}).sort(function(a,b){return(b.data.seen||0)-(a.data.seen||0)});
+    $('uc').textContent=u.length+' users · '+bl+' blocked · showing '+Math.min(US.n,L.length)+' of '+L.length;$('uf').className='chip'+(US.blocked?' on':'');$('uf').textContent='Blocked only';
+    $('ul').innerHTML=L.slice(0,US.n).map(function(r){var d=r.data;
+      return '<div class="row"><div class="grow"><b>'+esc(d.name||'No name')+'</b> '+(d.blocked?'<span class="pill bad">Blocked</span>':'')+'<div class="mu mono">'+esc(r.id)+'</div><div class="mu">Last seen '+ago(d.seen)+' · Joined '+dt(d.first)+'</div></div><button class="'+(d.blocked?'':'d')+'" data-b="'+esc(r.id)+'">'+(d.blocked?'Unblock':'Block')+'</button></div>'}).join('')||'<p class="mu">No users.</p>';
+    $('um').classList.toggle('hide',L.length<=US.n)}
+  async function setB(id,flag){
+    var g=await sb.from('app_docs').select('data').eq('coll','users').eq('id',id).maybeSingle();
+    if(g.error){toast(g.error.message);return false}
+    if(!g.data&&flag&&!confirm('This ID has not been seen yet. Block it anyway?'))return false;
+    var d=g.data?g.data.data:{id:id,name:'',first:Date.now(),seen:0};d.id=id;d.blocked=flag;
+    if(!(await put('users',id,d)))return false;
+    var r=u.find(function(x){return x.id===id});if(r)r.data=d;else u.push({id:id,data:d});return true}
+  draw();
+  $('uq').oninput=function(){US.q=$('uq').value;US.n=60;draw()};
+  $('uf').onclick=function(){US.blocked=!US.blocked;US.n=60;draw()};
+  $('um').onclick=function(){US.n+=60;draw()};
+  $('bb').onclick=async function(){var id=$('bi').value.trim();if(!id)return toast('Enter a user ID');if(await setB(id,true)){$('bi').value='';draw()}};
+  $('ul').onclick=async function(e){var id=e.target.dataset.b;if(!id)return;var r=u.find(function(x){return x.id===id});if(await setB(id,!r.data.blocked))draw()}
+}
+
+/* ===== 4. Announcement banner (shown at the top of index.html while ON) ===== */
+function bannerCss(t){return t==='warn'?'background:#c0392b;color:#fff':'background:#b8975a;color:#14110a'}
+async function vBanner(v){
+  var cf=await getCfg(),b=cf.banner||{on:false,text:'',tone:'info'};
+  v.innerHTML='<div class="card"><b>Announcement banner</b><p class="mu">Shows at the top of every screen of the site while it is ON. Visitors see changes within about 20 seconds.</p>'+
+  '<label class="sw"><span>Banner is <b id="bs"></b></span><input type="checkbox" id="bo"></label>'+
+  '<textarea id="bt" rows="3" maxlength="200" placeholder="Banner text, e.g. Scheduled maintenance tonight at 11 pm">'+esc(b.text||'')+'</textarea>'+
+  '<select id="bk"><option value="info">Style: Notice (gold)</option><option value="warn">Style: Warning (red)</option></select>'+
+  '<div class="mu">Preview</div><div class="prev" id="bp"></div>'+
+  '<button class="p full" id="bsv" style="margin-top:12px">Save</button></div>';
+  $('bo').checked=!!b.on;$('bk').value=b.tone||'info';
+  function pv(){var t=$('bt').value.trim();$('bs').textContent=$('bo').checked?'ON':'OFF';$('bp').style.cssText=bannerCss($('bk').value);$('bp').textContent=t||'Your banner text appears here'}
+  pv();$('bo').onchange=pv;$('bt').oninput=pv;$('bk').onchange=pv;
+  $('bsv').onclick=async function(){var t=$('bt').value.trim(),on=$('bo').checked;if(on&&!t)return toast('Enter the banner text first');
+    var c=await getCfg();c.banner={on:on,text:t.slice(0,200),tone:$('bk').value,ts:Date.now()};
+    if(await put('config','main',c))toast(on?'Banner is live':'Banner saved (off)')}
+}
+
+/* ===== 5. Partner / affiliate links manager ===== */
+async function vOff(v){
+  var o=(await list('offers')).sort(function(a,b){return(b.data.ts||0)-(a.data.ts||0)});
+  v.innerHTML='<div class="card"><b id="oh">Add partner link</b><input id="ot" placeholder="Title"><input id="ox" placeholder="Short text"><input id="ou" type="url" inputmode="url" placeholder="https://… affiliate link">'+
+  '<select id="og"><option value="all">All sections</option><option value="trip">Trips</option><option value="s">Split</option><option value="c">Committees</option><option value="k">Kitty</option><option value="f">Flat</option></select><select id="oc"><option value="other">Category: other</option><option value="hotel">Hotels</option><option value="flight">Flights</option><option value="bus">Buses</option><option value="taxi">Taxis</option><option value="food">Restaurants</option></select><input id="ob" maxlength="24" placeholder="Button text (default: View offer)"><input id="oi" type="hidden">'+
+  '<div class="acts" style="margin-top:8px"><button class="p" id="os">Save link</button><button id="oc2" class="hide">Cancel edit</button></div></div><div class="card" id="ol"></div>';
+  $('ol').innerHTML=o.length?o.map(function(r){var d=r.data;return '<div class="row"><div class="grow"><b>'+esc(d.title)+'</b> <span class="pill">'+esc(d.tab)+' · '+esc(d.cat||'other')+'</span>'+(d.on===false?' <span class="pill bad">hidden</span>':' <span class="pill ok">live</span>')+'<div class="mu">'+esc(d.url)+'</div><div class="mu">Button: '+esc(d.btn||'View offer')+'</div></div><div class="acts">'+
+    '<button data-e="'+esc(r.id)+'">Edit</button><button data-t="'+esc(r.id)+'">'+(d.on===false?'Show':'Hide')+'</button><button class="d" data-x="'+esc(r.id)+'">Delete</button></div></div>'}).join(''):'<p class="mu">No links yet.</p>';
+  function reset(){['ot','ox','ou','ob','oi'].forEach(function(i){$(i).value=''});$('og').value='all';$('oc').value='other';$('oh').textContent='Add partner link';$('oc2').classList.add('hide')}
+  $('oc2').onclick=reset;
+  $('os').onclick=async function(){var u=$('ou').value.trim();if(!$('ot').value.trim())return toast('Add a title');if(u.indexOf('https://')!==0)return toast('Link must start with https://');
+    var id=$('oi').value||'o'+Date.now().toString(36),old=(o.find(function(x){return x.id===id})||{data:{}}).data;
+    if(await put('offers',id,{id:id,title:$('ot').value.trim(),text:$('ox').value.trim(),url:u,tab:$('og').value,cat:$('oc').value,btn:$('ob').value.trim(),on:old.on!==false,ts:old.ts||Date.now()}))vOff(v)};
+  $('ol').onclick=async function(e){var t=e.target,r;
+    if(t.dataset.e){r=o.find(function(x){return x.id===t.dataset.e}).data;$('ot').value=r.title||'';$('ox').value=r.text||'';$('ou').value=r.url||'';$('og').value=r.tab||'all';$('oc').value=r.cat||'other';$('ob').value=r.btn||'';$('oi').value=r.id;$('oh').textContent='Editing: '+(r.title||'link');$('oc2').classList.remove('hide');window.scrollTo(0,0)}
+    if(t.dataset.t){r=o.find(function(x){return x.id===t.dataset.t}).data;r.on=r.on===false;if(await put('offers',r.id,r))vOff(v)}
+    if(t.dataset.x&&confirm('Delete this link?')){if(await del('offers',t.dataset.x))vOff(v)}}
+}
+
+/* ===== Existing: multi-notice posts (dismissible "Message from Fairlyx" card) ===== */
+async function vNot(v){
+  var n=(await list('notices')).sort(function(a,b){return(b.data.ts||0)-(a.data.ts||0)});
+  v.innerHTML='<div class="card"><b>Post a notice</b><p class="mu">A dismissible message card on the home screen. For an always-on top banner, use the Banner tab.</p><textarea id="nt" rows="3" maxlength="300" placeholder="Shown to all users"></textarea><button class="p full" id="ns">Post</button></div><div class="card" id="nl"></div>';
+  $('nl').innerHTML=n.length?n.map(function(r){return '<div class="row"><div class="grow">'+esc(r.data.text)+'<div class="mu">'+new Date(r.data.ts||0).toLocaleString()+'</div></div><button class="d" data-x="'+esc(r.id)+'">Remove</button></div>'}).join(''):'<p class="mu">No notices.</p>';
+  $('ns').onclick=async function(){var t=$('nt').value.trim();if(!t)return;var id='n'+Date.now().toString(36);if(await put('notices',id,{id:id,text:t.slice(0,300),ts:Date.now()}))vNot(v)};
+  $('nl').onclick=async function(e){if(e.target.dataset.x){if(await del('notices',e.target.dataset.x))vNot(v)}}
+}
+
+/* ===== Existing: switches and site identity ===== */
+async function vSw(v){
+  var cf=await getCfg();cf.site=cf.site||{};
+  var SW=[['live','Site live (off = maintenance)'],['offers','Partner cards'],['chat','Group chat'],['create','New groups'],['sec_s','Split section'],['sec_c','Committee section'],['sec_k','Kitty section'],['sec_f','Flat section']];
+  v.innerHTML='<div class="card"><b>Switches</b>'+SW.map(function(s){return '<label class="row"><span>'+s[1]+'</span><input type="checkbox" data-k="'+s[0]+'" '+(cf[s[0]]!==false?'checked':'')+'></label>'}).join('')+'</div>'+
+  '<div class="card"><b>Site identity and contact</b><input id="sn" maxlength="30" placeholder="Site name" value="'+esc(cf.site.name||'')+'"><input id="se" placeholder="Support email" value="'+esc(cf.site.email||'')+'"><input id="su" placeholder="Tip (Buy me a chai) UPI ID" value="'+esc(cf.site.upi||'')+'"><input id="sw" inputmode="numeric" placeholder="Support WhatsApp, digits with country code" value="'+esc(typeof cf.support==='string'?cf.support:'')+'"><input id="sa" maxlength="7" placeholder="Accent colour, e.g. #b8975a" value="'+esc(cf.site.accent||'')+'"><input id="sf" maxlength="160" placeholder="Footer note" value="'+esc(cf.site.footer||'')+'"><textarea id="sm" rows="2" placeholder="Maintenance message shown when the site is off">'+esc(typeof cf.msg==='string'?cf.msg:'')+'</textarea><label class="mu">Custom CSS (advanced)</label><textarea id="scss" rows="4" class="mono" placeholder=".card{border-radius:8px}">'+esc(cf.site.css||'')+'</textarea><button class="p full" id="sv">Save</button></div>';
+  v.onchange=async function(e){var k=e.target.dataset.k;if(!k)return;var c=await getCfg();c[k]=e.target.checked;await put('config','main',c)};
+  $('sv').onclick=async function(){var ac=$('sa').value.trim();if(ac&&!/^#[0-9a-fA-F]{6}$/.test(ac))return toast('Accent must look like #b8975a');var c=await getCfg();c.site=Object.assign(c.site||{},{name:$('sn').value.trim(),email:$('se').value.trim(),upi:$('su').value.trim(),accent:ac,footer:$('sf').value.trim(),css:cleanCss($('scss').value)});c.support=$('sw').value.replace(/\D/g,'');c.msg=$('sm').value.trim();await put('config','main',c)}
+}
+
+function cleanCss(t){return String(t||'').replace(/@import[^;]*;?/gi,'').replace(/<\/?style/gi,'').slice(0,4000)}
+async function allRows(coll){var out=[],from=0;while(true){var r=await sb.from('app_docs').select('id,data,updated_at').eq('coll',coll).range(from,from+999);if(r.error){toast(r.error.message);return out}out=out.concat(r.data);if(r.data.length<1000)return out;from+=1000}}
+function gStats(rows){var now=Date.now(),D7=7*864e5,D30=30*864e5,c={cnt:{s:0,c:0,k:0,f:0},mem:0,tracked:0,act7:0,act30:0,openR:[],rec:[],tg:0};
+  rows.forEach(function(r){var g=r.data||{};if(/^Demo:/.test(g.name||''))return;c.tg++;c.cnt[g.kind]=(c.cnt[g.kind]||0)+1;c.mem+=(g.members||[]).length;var last=Number(g.ts)||0;
+    (g.act||[]).forEach(function(a){if(a.ts>last)last=a.ts;c.rec.push({g:g,x:a.x,ts:a.ts})});if(last>now-D7)c.act7++;if(last>now-D30)c.act30++;
+    if(g.kind==='s'||g.kind==='f')c.tracked+=(g.exp||[]).reduce(function(t,e){return t+(e.amt||0)},0);else c.tracked+=(g.log||[]).reduce(function(t,x){return t+(x.a||0)},0);
+    (g.rep||[]).forEach(function(x){if(!x.d)c.openR.push({id:r.id,g:g,r:x})})});return c}
+function box(l,v){return '<div class="card"><div class="mu">'+l+'</div><div class="big">'+v+'</div></div>'}
+
+/* ===== Stats (members, money tracked, activity) ===== */
+async function vStats(v){
+  v.innerHTML='<p class="mu">Reading all groups…</p>';var rows=await allRows('groups'),ch=await cnt(head('chat'));if(cur!=='Stats')return;var c=gStats(rows);
+  v.innerHTML='<div class="g">'+box('Groups',c.tg)+box('Members',c.mem)+box('Active this week',c.act7)+box('Active this month',c.act30)+box('Money tracked','₹'+Math.round(c.tracked).toLocaleString('en-IN'))+box('Open reports',c.openR.length)+'</div>'+
+  '<div class="card" style="margin-top:12px"><b>By section</b>'+Object.keys(KINDS).map(function(k){return '<div class="row"><span>'+KINDS[k]+'</span><b>'+(c.cnt[k]||0)+'</b></div>'}).join('')+'<div class="row"><span>Chat messages</span><b>'+ch+'</b></div></div><p class="mu">Based on the first 1000+ groups read just now. Activity uses the dates saved inside each group.</p><button id="sr" class="full">Refresh</button>';
+  $('sr').onclick=function(){vStats(v)}
+}
+
+/* ===== Reports and recent activity ===== */
+async function vReports(v){
+  var rows=await allRows('groups');if(cur!=='Reports')return;var c=gStats(rows);
+  var rep='Fairlyx weekly report\nGroups: '+c.tg+'\nMembers: '+c.mem+'\nActive this week: '+c.act7+'\nActive this month: '+c.act30+'\nMoney tracked: Rs '+Math.round(c.tracked)+'\nOpen reports: '+c.openR.length;
+  v.innerHTML='<div class="card"><b>Open reports ('+c.openR.length+')</b><div id="rl"></div></div><div class="card"><b>Recent activity</b>'+(c.rec.sort(function(a,b){return b.ts-a.ts}).slice(0,15).map(function(a){return '<div class="row"><div class="grow">'+esc(a.x)+'<div class="mu">'+esc(a.g.name)+' · '+ago(a.ts)+'</div></div></div>'}).join('')||'<p class="mu">No activity yet.</p>')+'</div><a class="full" style="display:block;text-align:center;padding:12px" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(rep)+'">Share this report on WhatsApp</a>';
+  $('rl').innerHTML=c.openR.length?c.openR.slice(0,30).map(function(o){return '<div class="row"><div class="grow"><div class="mu">'+esc(o.g.name)+' · '+esc(o.r.by||'')+' · '+ago(o.r.ts)+'</div><div>'+esc(o.r.x)+'</div></div><button data-g="'+esc(o.id)+'" data-r="'+esc(o.r.id)+'">Mark resolved</button></div>'}).join(''):'<p class="mu">No open reports.</p>';
+  $('rl').onclick=async function(e){var gid=e.target.dataset.g;if(!gid)return;var r=await sb.from('app_docs').select('data').eq('coll','groups').eq('id',gid).maybeSingle();if(r.error||!r.data)return toast(r.error?r.error.message:'Group not found');
+    var d=r.data.data;(d.rep||[]).forEach(function(x){if(x.id===e.target.dataset.r)x.d=true});if(await put('groups',gid,d))vReports(v)}
+}
+
+/* ===== Chat moderation ===== */
+async function vChat(v){
+  var r=await sb.from('app_docs').select('id,data,updated_at').eq('coll','chat').order('updated_at',{ascending:false}).limit(150),gr=await sb.from('app_docs').select('id,name:data->>name').eq('coll','groups').limit(1000);
+  if(cur!=='Chat')return;if(r.error){v.innerHTML='<p class="mu">'+esc(r.error.message)+'</p>';return}
+  var nm={};(gr.data||[]).forEach(function(g){nm[g.id]=g.name});var M=r.data.filter(function(x){return x.id!=='selftest'});
+  v.innerHTML='<div class="card"><input id="cq" type="search" placeholder="Search messages, names or groups"><div class="mu" id="cn"></div><div id="cl"></div></div>';
+  function draw(){var q=$('cq').value.toLowerCase();var L=M.filter(function(m){var d=m.data||{};return((d.x||'')+' '+(d.by||'')+' '+(nm[d.gid]||'')).toLowerCase().indexOf(q)>-1});$('cn').textContent='Latest '+M.length+' messages · showing '+L.length;
+    $('cl').innerHTML=L.map(function(m){var d=m.data||{};return '<div class="row"><div class="grow"><div class="mu">'+esc(nm[d.gid]||'Deleted group')+' · '+esc(d.by||'?')+' · '+ago(d.ts||m.updated_at)+'</div><div>'+esc(d.x||'')+'</div></div><button class="d" data-x="'+esc(m.id)+'">Delete</button></div>'}).join('')||'<p class="mu">No messages.</p>'}
+  draw();$('cq').oninput=draw;
+  $('cl').onclick=async function(e){var id=e.target.dataset.x;if(!id||!confirm('Delete this message for everyone?'))return;if(await del('chat',id)){M=M.filter(function(x){return x.id!==id});draw()}}
+}
+
+/* ===== Tools: backup, config editor, quick actions, password, checklist, self-test ===== */
+function vTools(v){
+  var CK=['Talk to 5 users','Fix the top 3 problems','Invite 3 new groups','Review open reports','Check which groups came back'],cj={};try{cj=JSON.parse(localStorage.getItem('fw_admin_chk')||'{}')}catch(e){}
+  var L=[['Supabase dashboard','https://supabase.com/dashboard','Tables, SQL editor, auth users, logs, backups'],['Search Console','https://search.google.com/search-console','Search visibility and indexing'],['GitHub','https://github.com','Site code and version history']];
+  v.innerHTML=
+  '<div class="card"><b>Full backup</b><p class="mu">Downloads every group, chat message, user, partner link, notice and setting as one JSON file.</p><button class="p full" id="tb">Download backup</button></div>'+
+  '<div class="card"><b>Config editor</b><p class="mu">Live switches and site settings as JSON. Edit, then apply.</p><textarea id="cjs" rows="8" class="mono" style="font-size:13px"></textarea><div class="acts" style="margin-top:6px"><button class="p" id="ca">Apply config</button><button id="cc">Copy config</button></div></div>'+
+  '<div class="card"><b>Quick actions</b>'+
+  [['ann','Clear all notices','Removes every notice for all users.'],['unb','Unblock all users','Lets every blocked user back in.'],['sw','Reset all switches to default','Site live, all sections, new groups, chat and partner cards on.']].map(function(q){return '<div class="row"><div class="grow"><b>'+q[1]+'</b><div class="mu">'+q[2]+'</div></div><button class="d" data-q="'+q[0]+'">Run</button></div>'}).join('')+'</div>'+
+  '<div class="card"><b>Change founder password</b><input id="p1" type="password" placeholder="New password (8+ characters)" autocomplete="new-password"><input id="p2" type="password" placeholder="Repeat new password" autocomplete="new-password"><button class="full" id="pc">Change password</button></div>'+
+  '<div class="card"><b>Weekly checklist</b><p class="mu">Saved on this phone only.</p>'+CK.map(function(l,i){return '<div class="row"><span>'+l+'</span><button class="chip '+(cj[i]?'on':'')+'" data-k="'+i+'">'+(cj[i]?'Done':'To do')+'</button></div>'}).join('')+'<button class="full" id="kr" style="margin-top:8px">Reset for the new week</button></div>'+
+  '<div class="card"><b>Self-test</b><button class="full" id="st">Run checks</button><div id="sr2" class="mu" style="margin-top:8px"></div></div>'+
+  '<div class="card"><b>Quick links</b><p class="mu">SQL editing, auth user deletion and code editing stay in these tools. They need powerful keys that must never sit in a web page.</p>'+L.map(function(l){return '<div class="row"><div><a href="'+l[1]+'" target="_blank" rel="noopener">'+l[0]+'</a><div class="mu">'+l[2]+'</div></div></div>'}).join('')+'</div>';
+  getCfg().then(function(c){if($('cjs'))$('cjs').value=JSON.stringify(c,null,1)});
+  $('tb').onclick=async function(){this.textContent='Preparing…';var o={app:'Fairlyx',v:3,ts:Date.now()};for(var k of ['groups','chat','users','offers','notices','config'])o[k]=(await allRows(k)).map(function(r){return r.data});
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='fairlyx-full-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000);this.textContent='Download backup';toast('Backup downloaded')};
+  $('ca').onclick=async function(){try{var o=JSON.parse($('cjs').value),n={id:'main'};if(!o||typeof o!=='object'||Array.isArray(o))throw 1;
+    Object.keys(o).forEach(function(k){if(/^(live|create|chat|offers|support|msg|site|banner|sec_[sckf])$/.test(k))n[k]=o[k]});if(n.site&&n.site.css)n.site.css=cleanCss(n.site.css);
+    if(await put('config','main',n))$('cjs').value=JSON.stringify(n,null,1)}catch(x){toast('That is not valid config JSON')}};
+  $('cc').onclick=function(){$('cjs').select();try{navigator.clipboard.writeText($('cjs').value);toast('Copied')}catch(e){document.execCommand('copy');toast('Copied')}};
+  v.onclick=async function(e){var t=e.target;
+    if(t.dataset.q){var q=t.dataset.q;if(!confirm('Run this action for all users?'))return;
+      if(q==='ann'){var n=await list('notices');for(var i=0;i<n.length;i++)await del('notices',n[i].id)}
+      else if(q==='unb'){var u=await list('users');for(var j=0;j<u.length;j++)if(u[j].data.blocked){u[j].data.blocked=false;await put('users',u[j].id,u[j].data)}}
+      else if(q==='sw'){var c=await getCfg();['live','create','chat','offers','sec_s','sec_c','sec_k','sec_f'].forEach(function(z){delete c[z]});await put('config','main',c)}
+      toast('Done')}
+    if(t.dataset.k!==undefined&&t.classList.contains('chip')){cj[t.dataset.k]=!cj[t.dataset.k];try{localStorage.setItem('fw_admin_chk',JSON.stringify(cj))}catch(x){}vTools(v)}};
+  $('kr').onclick=function(){try{localStorage.removeItem('fw_admin_chk')}catch(x){}vTools(v)};
+  $('pc').onclick=async function(){var a=$('p1').value;if(a.length<8)return toast('Use at least 8 characters');if(a!==$('p2').value)return toast('The two passwords do not match');var r=await sb.auth.updateUser({password:a});if(r.error)return toast(r.error.message);$('p1').value=$('p2').value='';toast('Password changed')};
+  $('st').onclick=async function(){var R=[],ok=function(n,x,d){R.push((x?'✅ ':'❌ ')+n+(d?' ('+d+')':''))};
+    var a=await sb.rpc('is_admin');ok('Admin check (is_admin)',a.data===true,a.error&&a.error.message);
+    var g=await sb.from('app_docs').select('id',{count:'exact',head:true}).eq('coll','groups');ok('Read groups',!g.error,g.error&&g.error.message);
+    var w=await sb.from('app_docs').upsert({coll:'chat',id:'selftest',data:{id:'selftest',x:'t'}},{onConflict:'coll,id'}).select('id');ok('Write',!w.error&&w.data&&w.data.length,w.error&&w.error.message);
+    var d=await sb.from('app_docs').delete().eq('coll','chat').eq('id','selftest').select('id');ok('Delete',!d.error&&d.data&&d.data.length,d.error&&d.error.message);
+    ok('Online',navigator.onLine!==false);$('sr2').innerHTML=R.map(esc).join('<br>')}
+}
+boot();
+</script>
+</body>
+</html>
