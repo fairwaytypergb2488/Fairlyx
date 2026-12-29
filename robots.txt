@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fairwaytypergb2488.github.io/Paytalyx/sitemap.xml
