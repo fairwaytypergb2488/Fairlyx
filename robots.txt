@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://fairwaytypergb2488.github.io/Fairlyx/sitemap.xml
